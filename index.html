@@ -318,6 +318,19 @@ html{-webkit-text-size-adjust:100%}
 #done p{font-size:20px;opacity:.9;margin:10px 0 0}
 #done button{margin-top:18px;background:none;border:0;color:#d9c48f;font:600 17px "Cormorant Garamond",serif;text-decoration:underline;cursor:pointer;min-height:44px}
 .err{color:#f3b59a}
+dialog.rd{width:min(92vw,460px);max-height:90dvh;overflow:auto;margin:auto;border:1px solid rgba(217,185,116,.55);border-radius:22px;padding:34px 22px 22px;background:#2f3a18;color:#fbf6ec;box-shadow:0 30px 80px rgba(0,0,0,.55);text-align:start}
+dialog.rd::backdrop{background:rgba(12,16,6,.75);backdrop-filter:blur(3px)}
+dialog.rd[open]{animation:rdin .35s ease-out}
+@keyframes rdin{from{opacity:0;transform:translateY(24px) scale(.97)}}
+dialog.rd h3{font:italic 600 clamp(32px,8.5vw,42px)/1.05 "Cormorant Garamond",serif;margin:0;text-align:center;color:#e8cf8f}
+dialog.rd .sub{text-align:center;opacity:.85;margin:6px 0 0;font-size:18px}
+dialog.rd .x{position:absolute;top:8px;right:8px;width:46px;height:46px;border:0;background:none;color:#d9c48f;font-size:30px;line-height:1;cursor:pointer;border-radius:50%}
+dialog.rd .send{margin-top:26px}
+.fld[hidden]{display:none}
+.fld textarea{width:100%;min-height:104px;padding:12px 14px;font:500 19px/1.4 "Cormorant Garamond",serif;color:#fbf6ec;background:rgba(255,255,255,.05);border:1.5px solid rgba(217,185,116,.45);border-radius:12px;resize:vertical}
+.fld textarea::placeholder{color:rgba(240,230,205,.4)}
+.fld textarea:focus{outline:none;border-color:var(--gold)}
+.fld .opt{text-transform:none;letter-spacing:0;font-weight:600;opacity:.75}
 </style>
 <section id="rsvp">
  <svg class="wm" viewBox="-50 -50 100 100" aria-hidden="true"><use href="#khatam" x="-50" y="-50" width="100" height="100"/></svg>
@@ -328,11 +341,16 @@ html{-webkit-text-size-adjust:100%}
    <button type="button" data-a="yes" aria-pressed="false">Joyfully, yes<small>Count us in</small></button>
    <button type="button" data-a="no" aria-pressed="false">Sadly, no<small>With love</small></button>
   </div>
-  <div id="more" hidden>
-   <div class="fld"><label for="nm">Your name</label><input id="nm" name="name" autocomplete="name" placeholder="Type your full name" maxlength="80" required></div>
-   <div class="fld" id="gq"><label>How many people are coming, including you?</label><div class="step"><button type="button" id="mn" aria-label="Fewer people">−</button><output id="gc">1</output><button type="button" id="pl" aria-label="More people">+</button></div></div>
+   <dialog class="rd" id="rdlg" aria-labelledby="rdh" data-lenis-prevent>
+   <button type="button" class="x" id="rx" aria-label="Close">&times;</button>
+   <h3 id="rdh">Wonderful!</h3>
+   <p class="sub" id="rds">Tell us who is coming</p>
+   <div class="fld" id="nmf"><label for="nm">Your name</label><input id="nm" name="name" autocomplete="name" placeholder="Type your full name" maxlength="80"></div>
+   <div class="fld" id="gq"><label>How many people are coming, including you?</label><div class="step"><button type="button" id="mn" aria-label="Fewer people">&minus;</button><output id="gc">1</output><button type="button" id="pl" aria-label="More people">+</button></div></div>
+   <div class="fld"><label for="msg">A message to the couple <span class="opt">(optional)</span></label><textarea id="msg" name="message" maxlength="500" placeholder="Write your wishes for Shamil &amp; Shada"></textarea></div>
    <button type="submit" class="send" id="send"><span class="spin"></span><span id="sendt">Submit my reply</span></button>
-  </div>
+   <p class="rnote" id="dnote" aria-live="polite"></p>
+  </dialog>
   <p class="rnote" id="rnote">Tap Yes or No to reply</p>
  </form>
  <div id="done" hidden aria-live="polite">
@@ -582,49 +600,65 @@ else {
 // Paste the Google Apps Script web-app URL here (ends with /exec)
 const RSVP_URL = 'https://script.google.com/macros/s/AKfycbwO3KJA26jj1_epJtE3mCuPNEi6PbsRN7u2qWW7zOHwiAiHgB_h_xxuHKYnijPehlaCpw/exec';
 {
- let ans = '', g = 1;
- const btns = $$('.choice button'), nm = $('#nm'), more = $('#more'), note = $('#rnote'), send = $('#send');
+ let ans = '', g = 1, sent = false;
+ const btns = $$('.choice button'), nm = $('#nm'), msg = $('#msg'), dlg = $('#rdlg'), note = $('#rnote'), dnote = $('#dnote'), send = $('#send');
  let dev; try { dev = localStorage.getItem('rsvp-dev') || (Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem('rsvp-dev', dev); } catch(e){ dev = Math.random().toString(36).slice(2); }
+ const savedName = () => { try { return (JSON.parse(localStorage.getItem('rsvp-saved') || 'null') || {}).name || ''; } catch(e){ return ''; } };
  const showDone = (name, reply, people) => {
   $('#rf').hidden = true; $('#done').hidden = false;
-  $('#dh').textContent = reply === 'yes' ? `Thank you, ${name}!` : `Thank you, ${name}`;
+  $('#dh').textContent = reply === 'yes' ? `Thank you, ${name}!` : (name ? `Thank you, ${name}` : 'Thank you');
   $('#dp').textContent = reply === 'yes' ? `We've saved your reply: ${people} ${people > 1 ? 'people' : 'person'} coming. See you on 31 December!` : `We've noted that you can't make it. You'll be in our thoughts.`;
  };
  try { const saved = JSON.parse(localStorage.getItem('rsvp-saved') || 'null'); if (saved) showDone(saved.name, saved.reply, saved.people); } catch(e){}
+ const lenisOn = on => { try { if (typeof lenis !== 'undefined' && lenis) on ? lenis.start() : lenis.stop(); } catch(e){} };
+ const openDlg = () => { sent = false; lenisOn(false); if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', ''); };
+ const closeDlg = () => { if (dlg.close && dlg.open) dlg.close(); else { dlg.removeAttribute('open'); onClose(); } };
+ const onClose = () => { lenisOn(true); if (!sent) { ans = ''; btns.forEach(x => x.setAttribute('aria-pressed', 'false')); note.textContent = 'Tap Yes or No to reply'; note.classList.remove('err'); } };
+ dlg.addEventListener('close', onClose);
+ dlg.addEventListener('click', e => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDlg(); } });
+ $('#rx').addEventListener('click', closeDlg);
  btns.forEach(b => b.addEventListener('click', () => {
   ans = b.dataset.a; btns.forEach(x => x.setAttribute('aria-pressed', x === b));
-  const first = more.hidden; more.hidden = false; $('#gq').hidden = ans === 'no';
-  note.textContent = ''; note.classList.remove('err');
-  if (first && window.gsap) gsap.from('#more', {height: 0, opacity: 0, duration: .5, ease: 'power2.out', clearProps: 'all'});
-  setTimeout(() => nm.focus({preventScroll: true}), 300);
+  const yes = ans === 'yes';
+  $('#nmf').hidden = !yes; $('#gq').hidden = !yes;
+  $('#rdh').textContent = yes ? 'Wonderful!' : "We'll miss you";
+  $('#rds').textContent = yes ? 'Tell us who is coming' : 'Leave a few words for Shamil & Shada';
+  dnote.textContent = ''; dnote.classList.remove('err'); note.textContent = '';
+  if (yes && !nm.value) nm.value = savedName();
+  openDlg();
+  setTimeout(() => (yes ? nm : msg).focus({preventScroll: true}), 150);
  }));
  $('#mn').addEventListener('click', () => { g = Math.max(1, g - 1); $('#gc').textContent = g; });
  $('#pl').addEventListener('click', () => { g = Math.min(30, g + 1); $('#gc').textContent = g; });
  $('#rf').addEventListener('submit', async e => {
   e.preventDefault();
-  const name = nm.value.trim().replace(/\s+/g, ' ');
+  const yes = ans === 'yes';
+  const name = yes ? nm.value.trim().replace(/\s+/g, ' ') : '';
+  const message = msg.value.trim();
   if (!ans){ note.textContent = 'Please tap Yes or No first'; note.classList.add('err'); return; }
-  if (name.length < 2){ note.textContent = 'Please type your name'; note.classList.add('err'); nm.focus(); return; }
-  if (!RSVP_URL){ note.textContent = 'Replies will open very soon. Please try again later.'; note.classList.add('err'); return; }
-  send.disabled = true; send.classList.add('wait'); $('#sendt').textContent = 'Saving…'; note.textContent = '';
-  const people = ans === 'yes' ? g : 0;
-  let prev = ''; try { prev = (JSON.parse(localStorage.getItem('rsvp-saved') || 'null') || {}).name || ''; } catch(e){}
+  if (yes && name.length < 2){ dnote.textContent = 'Please type your name'; dnote.classList.add('err'); nm.focus(); return; }
+  if (!RSVP_URL){ dnote.textContent = 'Replies will open very soon. Please try again later.'; dnote.classList.add('err'); return; }
+  send.disabled = true; send.classList.add('wait'); $('#sendt').textContent = 'Saving…'; dnote.textContent = ''; dnote.classList.remove('err');
+  const people = yes ? g : 0;
+  const prev = savedName();
+  const shown = name || prev;
   try {
-   const body = new URLSearchParams({name, reply: ans, people, device: dev, prev});
+   const body = new URLSearchParams({name: shown || 'Guest (no name)', reply: ans, people, message, device: dev, prev});
    // sendBeacon hands the reply to the browser and returns at once; it is delivered even if the page closes
    let queued = false; try { queued = navigator.sendBeacon && navigator.sendBeacon(RSVP_URL, body); } catch(e){}
    if (queued) await new Promise(r => setTimeout(r, 700));
    else { const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
     try { await fetch(RSVP_URL, {method: 'POST', mode: 'no-cors', body, signal: ctl.signal}); }
     catch(e){ if (e.name !== 'AbortError') throw e; } finally { clearTimeout(t); } }
-   try { localStorage.setItem('rsvp-saved', JSON.stringify({name, reply: ans, people})); } catch(e){}
-   showDone(name, ans, people);
+   try { localStorage.setItem('rsvp-saved', JSON.stringify({name: shown, reply: ans, people})); } catch(e){}
+   sent = true; closeDlg(); msg.value = '';
+   showDone(shown, ans, people);
    if (window.gsap) gsap.from('#done', {y: 30, opacity: 0, duration: .7, ease: 'power3.out'});
   } catch(err){
-   note.textContent = 'Could not save. Please check your internet and try again.'; note.classList.add('err');
+   dnote.textContent = 'Could not save. Please check your internet and try again.'; dnote.classList.add('err');
   } finally { send.disabled = false; send.classList.remove('wait'); $('#sendt').textContent = 'Submit my reply'; }
  });
- $('#redo').addEventListener('click', () => { $('#done').hidden = true; $('#rf').hidden = false; nm.value = ($('#dh').textContent.match(/Thank you, (.+?)!?$/) || [,''])[1]; });
+ $('#redo').addEventListener('click', () => { $('#done').hidden = true; $('#rf').hidden = false; ans = ''; btns.forEach(x => x.setAttribute('aria-pressed', 'false')); note.textContent = 'Tap Yes or No to reply'; });
 }
 /* ---------- Scroll hint: shows when the guest pauses ---------- */
 let hintT = null, opened = false;

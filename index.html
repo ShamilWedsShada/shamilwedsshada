@@ -606,10 +606,10 @@ const RSVP_URL = 'https://script.google.com/macros/s/AKfycbwO3KJA26jj1_epJtE3mCu
  const btns = $$('.choice button'), nm = $('#nm'), msg = $('#msg'), dlg = $('#rdlg'), note = $('#rnote'), dnote = $('#dnote'), send = $('#send');
  let dev; try { dev = localStorage.getItem('rsvp-dev') || (Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem('rsvp-dev', dev); } catch(e){ dev = Math.random().toString(36).slice(2); }
  const savedName = () => { try { return (JSON.parse(localStorage.getItem('rsvp-saved') || 'null') || {}).name || ''; } catch(e){ return ''; } };
- const showDone = (name, reply, people) => {
+ const showDone = (name, reply, people, wished) => {
   $('#rf').hidden = true; $('#done').hidden = false;
   $('#dh').textContent = reply === 'yes' ? `Thank you, ${name}!` : (name ? `Thank you, ${name}` : 'Thank you');
-  $('#dp').textContent = reply === 'yes' ? `We've saved your reply: ${people} ${people > 1 ? 'people' : 'person'} coming. See you on 31 December!` : `We've noted that you can't make it. You'll be in our thoughts.`;
+  $('#dp').textContent = reply === 'yes' ? `We've saved your reply: ${people} ${people > 1 ? 'people' : 'person'} coming. See you on 31 December!` : (wished ? `We'll truly miss you on our special day. Your kind wishes have been sent to Shamil & Shada. Please keep them in your prayers.` : `We'll truly miss you on our special day. Please keep Shamil & Shada in your prayers.`);
  };
  try { const saved = JSON.parse(localStorage.getItem('rsvp-saved') || 'null'); if (saved) showDone(saved.name, saved.reply, saved.people); } catch(e){}
  const lenisOn = on => { try { if (typeof lenis !== 'undefined' && lenis) on ? lenis.start() : lenis.stop(); } catch(e){} };
@@ -622,23 +622,23 @@ const RSVP_URL = 'https://script.google.com/macros/s/AKfycbwO3KJA26jj1_epJtE3mCu
  btns.forEach(b => b.addEventListener('click', () => {
   ans = b.dataset.a; btns.forEach(x => x.setAttribute('aria-pressed', x === b));
   const yes = ans === 'yes';
-  $('#nmf').hidden = !yes; $('#gq').hidden = !yes;
+  $('#nmf').hidden = false; $('#gq').hidden = !yes;
   $('#rdh').textContent = yes ? 'Wonderful!' : "We'll miss you";
-  $('#rds').textContent = yes ? 'Tell us who is coming' : 'Leave a few words for Shamil & Shada';
+  $('#rds').textContent = yes ? 'Tell us who is coming' : 'Please share your name and a few words for Shamil & Shada';
   dnote.textContent = ''; dnote.classList.remove('err'); note.textContent = '';
-  if (yes && !nm.value) nm.value = savedName();
+  if (!nm.value) nm.value = savedName();
   openDlg();
-  setTimeout(() => (yes ? nm : msg).focus({preventScroll: true}), 150);
+  setTimeout(() => nm.focus({preventScroll: true}), 150);
  }));
  $('#mn').addEventListener('click', () => { g = Math.max(1, g - 1); $('#gc').textContent = g; });
  $('#pl').addEventListener('click', () => { g = Math.min(30, g + 1); $('#gc').textContent = g; });
  $('#rf').addEventListener('submit', async e => {
   e.preventDefault();
   const yes = ans === 'yes';
-  const name = yes ? nm.value.trim().replace(/\s+/g, ' ') : '';
+  const name = nm.value.trim().replace(/\s+/g, ' ');
   const message = msg.value.trim();
   if (!ans){ note.textContent = 'Please tap Yes or No first'; note.classList.add('err'); return; }
-  if (yes && name.length < 2){ dnote.textContent = 'Please type your name'; dnote.classList.add('err'); nm.focus(); return; }
+  if (name.length < 2){ dnote.textContent = 'Please type your name'; dnote.classList.add('err'); nm.focus(); return; }
   if (!RSVP_URL){ dnote.textContent = 'Replies will open very soon. Please try again later.'; dnote.classList.add('err'); return; }
   send.disabled = true; send.classList.add('wait'); $('#sendt').textContent = 'Saving…'; dnote.textContent = ''; dnote.classList.remove('err');
   const people = yes ? g : 0;
@@ -654,7 +654,7 @@ const RSVP_URL = 'https://script.google.com/macros/s/AKfycbwO3KJA26jj1_epJtE3mCu
     catch(e){ if (e.name !== 'AbortError') throw e; } finally { clearTimeout(t); } }
    try { localStorage.setItem('rsvp-saved', JSON.stringify({name: shown, reply: ans, people})); } catch(e){}
    sent = true; closeDlg(); msg.value = '';
-   showDone(shown, ans, people);
+   showDone(shown, ans, people, !!message);
    if (window.gsap) gsap.from('#done', {y: 30, opacity: 0, duration: .7, ease: 'power3.out'});
   } catch(err){
    dnote.textContent = 'Could not save. Please check your internet and try again.'; dnote.classList.add('err');
